@@ -1,3 +1,5 @@
+import secrets
+import os
 import datetime
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
@@ -6,6 +8,7 @@ from backend.app.models.admin import Admin
 from backend.app.schemas import LoginRequest, TokenResponse, AdminOut
 from backend.app.services.auth_service import (
     verify_password,
+    require_admin_config,
     create_access_token,
     get_current_admin,
     MAX_FAILED_ATTEMPTS,
@@ -18,9 +21,12 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 @router.post("/login", response_model=TokenResponse)
 def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    require_admin_config()
     ip = request.client.host if request.client else "unknown"
     clean_username = login_data.username.strip()
-    admin = db.query(Admin).filter(Admin.username.ilike(clean_username)).first()
+    if clean_username != os.environ["ADMIN_USERNAME"].strip():
+        raise HTTPException(status_code=401, detail="Invalid administrative credentials")
+    admin = db.query(Admin).filter(Admin.username == clean_username).first()
 
     if not admin or not admin.is_active:
         raise HTTPException(
@@ -39,7 +45,7 @@ def login(login_data: LoginRequest, request: Request, db: Session = Depends(get_
             detail=f"Account locked due to excessive failed attempts. Try again in {remaining_minutes} minutes."
         )
 
-    if not verify_password(login_data.password, admin.password_hash):
+    if not verify_password(login_data.password, admin.password_hash) or not secrets.compare_digest(login_data.password.encode(), os.environ["ADMIN_PASSWORD"].encode()):
         admin.failed_login_attempts += 1
         if admin.failed_login_attempts >= MAX_FAILED_ATTEMPTS:
             admin.locked_until = now + datetime.timedelta(minutes=LOCKOUT_MINUTES)

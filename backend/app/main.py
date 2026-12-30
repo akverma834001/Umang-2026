@@ -34,11 +34,21 @@ from backend.app.routers import (
 )
 
 from contextlib import asynccontextmanager
+from functools import lru_cache
+from threading import Lock
+
+_init_lock = Lock()
+
+@lru_cache(maxsize=1)
+def initialize_database():
+    seed_database()
+    return True
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Ensure database schema is created and default sports meet seeds exist."""
-    seed_database()
+    initialize_database()
     yield
 
 app = FastAPI(
@@ -54,11 +64,11 @@ app = FastAPI(
 # CORS Configuration
 raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5175,http://127.0.0.1:5175,http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000")
 origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
-cors_origin_regex = os.getenv("CORS_ORIGIN_REGEX", r"^https?:\/\/.*")
+cors_origin_regex = os.getenv("CORS_ORIGIN_REGEX") or None
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins if origins else ["*"],
+    allow_origins=origins,
     allow_origin_regex=cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
@@ -69,6 +79,10 @@ app.add_middleware(
 @app.middleware("http")
 async def security_headers_middleware(request: Request, call_next):
     """Add institutional security headers to prevent clickjacking and MIME sniffing."""
+    # Some ASGI adapters do not dispatch lifespan events.
+    if request.url.path.startswith("/api/") and not initialize_database.cache_info().currsize:
+        with _init_lock:
+            initialize_database()
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"

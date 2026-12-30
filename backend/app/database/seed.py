@@ -22,59 +22,14 @@ def seed_database(seed_fixtures: bool = False):
     db: Session = SessionLocal()
 
     try:
-        # 1. Seed Admin
-        admin_username = os.getenv("ADMIN_USERNAME", "Admin_Sports_office")
-        admin_password = os.getenv("ADMIN_PASSWORD", "SBUSO@12345")
-        
-        existing_admin = db.query(Admin).filter(Admin.username.ilike(admin_username)).first()
-        if not existing_admin:
-            # Also check if legacy admin exists to migrate
-            legacy_admin = db.query(Admin).first()
-            if legacy_admin:
-                legacy_admin.username = admin_username
-                legacy_admin.password_hash = hash_password(admin_password)
-                legacy_admin.email = "sports.office@sbu.ac.in"
-                legacy_admin.is_active = True
-                legacy_admin.failed_login_attempts = 0
-                legacy_admin.locked_until = None
-                db.commit()
-                print(f"[Seed] Admin user migrated to '{admin_username}'.")
-            else:
-                admin = Admin(
-                    username=admin_username,
-                    password_hash=hash_password(admin_password),
-                    email="sports.office@sbu.ac.in",
-                    role="admin",
-                    is_active=True
-                )
-                db.add(admin)
-                db.commit()
-                print(f"[Seed] Admin user '{admin_username}' provisioned.")
-        else:
-            existing_admin.password_hash = hash_password(admin_password)
-            existing_admin.is_active = True
-            existing_admin.failed_login_attempts = 0
-            existing_admin.locked_until = None
-            db.commit()
-
-        # Also provision standard 'admin' user for automated tests & fallback
-        if admin_username.lower() != "admin":
-            standard_admin = db.query(Admin).filter(Admin.username == "admin").first()
-            if not standard_admin:
-                standard_admin = Admin(
-                    username="admin",
-                    password_hash=hash_password("admin@SBU2026"),
-                    email="admin@sbu.ac.in",
-                    role="admin",
-                    is_active=True
-                )
-                db.add(standard_admin)
-                db.commit()
-            else:
-                standard_admin.password_hash = hash_password("admin@SBU2026")
-                standard_admin.is_active = True
-                standard_admin.failed_login_attempts = 0
-                standard_admin.locked_until = None
+        # Only bootstrap the explicitly configured account. Never reset a lockout on cold start.
+        admin_username = os.getenv("ADMIN_USERNAME", "").strip()
+        admin_password = os.getenv("ADMIN_PASSWORD")
+        if admin_username and admin_password and os.getenv("SECRET_KEY"):
+            admin = db.query(Admin).filter(Admin.username == admin_username).first()
+            if admin is None:
+                db.add(Admin(username=admin_username, password_hash=hash_password(admin_password),
+                             email="sports.office@sbu.ac.in", role="admin", is_active=True))
                 db.commit()
 
         # 2. Seed WebsiteSettings
@@ -290,7 +245,7 @@ def seed_database(seed_fixtures: bool = False):
 
         # 6. Seed Matches & Events (Optional Demo Fixtures)
         if seed_fixtures:
-            seed_demo_fixtures(db, admin_username)
+            seed_demo_fixtures(db, admin_username or "demo")
 
 
         # 7. Seed Google Form Registrations for Sports Disciplines

@@ -47,6 +47,9 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     throw new Error(errorMessage);
   }
 
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('The sports API is unavailable. Please try again shortly.');
+  }
   return response.json();
 }
 

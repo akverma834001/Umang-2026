@@ -12,7 +12,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-SECRET_KEY = os.getenv("SECRET_KEY", "sbu_institution_secret_key_change_in_production_2026_super_secure")
+# Never accept tokens signed with a public default.
+SECRET_KEY = os.getenv("SECRET_KEY") or os.urandom(32).hex()
+
+
+def require_admin_config():
+    if not all(os.getenv(name) for name in ("ADMIN_USERNAME", "ADMIN_PASSWORD", "SECRET_KEY")):
+        raise HTTPException(status_code=503, detail="Admin access is not configured on this deployment.")
+    if os.getenv("VERCEL") and not os.getenv("DATABASE_URL", "").startswith(("postgres://","postgresql://","postgresql+")):
+        raise HTTPException(status_code=503, detail="Admin updates require a persistent database.")
+
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "480"))
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_MINUTES = 15
@@ -108,6 +117,7 @@ def get_current_admin(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
 ) -> Dict[str, Any]:
     """Dependency that verifies bearer token and returns current admin."""
+    require_admin_config()
     if not credentials or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

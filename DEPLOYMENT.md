@@ -83,11 +83,11 @@ To ensure zero data loss during high-stakes inter-house festivals:
 | Variable | Description | Production Example |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection URI | `postgresql+psycopg2://...` |
-| `SECRET_KEY` | High-entropy cryptographic JWT secret | `Generate via: openssl rand -hex 32` |
+| `SECRET_KEY` | Set privately in the server environment | Required for admin access |
 | `ALGORITHM` | Token signing algorithm | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Admin session duration | `480` (8 Hours) |
-| `ADMIN_USERNAME` | Master administrator username | `admin` |
-| `ADMIN_PASSWORD` | Strong administrative password | `StrongPassword@2026#SBU` |
+| `ADMIN_USERNAME` | Set privately in the server environment | Required for admin access |
+| `ADMIN_PASSWORD` | Set privately in the server environment | Required for admin access |
 | `CANONICAL_TIMEZONE` | Canonical timezone identifier | `Asia/Kolkata` |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins | `https://events.sbu.ac.in` |
 | `ENVIRONMENT` | Deployment environment | `production` |

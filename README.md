@@ -84,8 +84,9 @@ The Public Portal will be accessible at: `http://localhost:5173`
 
 ---
 
-## 🔐 Default Administrator Credentials
-- **Username**: `admin`
-- **Password**: `admin@SBU2026`
+## Admin access
+
+Set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and a fresh `SECRET_KEY` as server environment variables before bootstrapping a fresh database. Existing accounts need a matching password in the database. Rotate previously exposed credentials. Vercel serves the bundled sports data read-only until a persistent PostgreSQL `DATABASE_URL` and the admin settings are provided.
+
 - **Admin Login Route**: `/admin/login`
 - **Audit Logs Route**: `/admin/audit`
